@@ -50,3 +50,6 @@ app.*.map.json
 .omc/
 
 .omc/
+
+backend/warung.db
+backend/__pycache__/
