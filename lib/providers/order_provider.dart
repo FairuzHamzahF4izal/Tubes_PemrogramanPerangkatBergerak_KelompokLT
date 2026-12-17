@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../models/order_model.dart';
 import '../models/payment_model.dart';
+import '../services/api_service.dart';
 
 class OrderProvider extends ChangeNotifier {
   // now bisa diganti di test agar waktu bisa dimajukan.
@@ -37,7 +38,19 @@ class OrderProvider extends ChangeNotifier {
     }
     _orders.add(order);
     notifyListeners();
+    _sync(ApiService.createOrder(order));
   }
+
+  Future<void> _sync(Future<void> request) async {
+    try {
+      await request;
+    } catch (e) {
+      debugPrint('Sync gagal: $e');
+    }
+  }
+
+  void _syncStatus(String id) =>
+      _sync(ApiService.updateOrder(id, status: getById(id).status.name));
 
   // Dipanggil saat halaman Status Pesanan dibuka. Membuka ulang tidak mereset.
   void startTracking(String id) {
@@ -69,8 +82,11 @@ class OrderProvider extends ChangeNotifier {
         OrderStatus.values.length - 1,
       );
       // Maju satu per satu sampai tahap itu; tidak pernah mundur.
-      while (getById(id).status.index < stage) {
-        _nextStatus(id);
+      if (getById(id).status.index < stage) {
+        while (getById(id).status.index < stage) {
+          _nextStatus(id);
+        }
+        _syncStatus(id);
       }
     }
     final allDone = _trackingStartedAt.keys.every(
@@ -87,6 +103,7 @@ class OrderProvider extends ChangeNotifier {
   void advance(String id) {
     if (kDebugMode) {
       _nextStatus(id);
+      _syncStatus(id);
       notifyListeners();
     }
   }
@@ -113,6 +130,7 @@ class OrderProvider extends ChangeNotifier {
         payment: order.payment.withStatus(PaymentStatus.success),
       );
       notifyListeners();
+      _sync(ApiService.updateOrder(id, paymentStatus: 'success'));
     }
   }
 
